@@ -99,34 +99,44 @@ def _load_image_pil(path: Path) -> Image.Image:
     return Image.open(path).convert("RGB")
 
 
-def _preprocess_for_ocr(pil_img: Image.Image) -> np.ndarray:
-    """
-    OpenCV preprocessing to improve Tesseract accuracy:
-    grayscale -> denoise -> adaptive threshold.
-    """
+def _to_grayscale(pil_img: Image.Image) -> np.ndarray:
+    """Convert to plain OpenCV grayscale — no thresholding. This is the
+    best starting point for clean, computer-generated images (screenshots,
+    rendered text, UI captures): adaptive thresholding tends to introduce
+    noise/artifacts on this kind of image rather than helping."""
     bgr = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
-    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-    denoised = cv2.fastNlMeansDenoising(gray, h=10)
-    thresh = cv2.adaptiveThreshold(
-        denoised,
-        255,
-        cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-        cv2.THRESH_BINARY,
-        31,
-        2,
-    )
+    return cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+
+
+def _otsu_threshold(gray: np.ndarray) -> np.ndarray:
+    """Fallback preprocessing for low-contrast/scanned images where plain
+    grayscale doesn't yield usable OCR text. Otsu auto-picks a threshold
+    rather than using a fixed/adaptive window, which is gentler than the
+    adaptive approach for this use case."""
+    _, thresh = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     return thresh
 
 
-def _run_ocr(preprocessed: np.ndarray) -> str:
-    """Run Tesseract OCR. Returns '' on failure rather than raising —
-    OCR is a nice-to-have signal, not a hard requirement for the item."""
+def _run_ocr(pil_img: Image.Image) -> str:
+    """
+    Run Tesseract OCR, trying plain grayscale first (best for clean
+    screenshots/renders) and falling back to Otsu thresholding only if
+    grayscale yields nothing (helps with low-contrast/scanned photos).
+
+    Returns '' on failure rather than raising — OCR is a supporting
+    signal, not a hard requirement for the item.
+    """
+    gray = _to_grayscale(pil_img)
     try:
-        text = pytesseract.image_to_string(preprocessed)
+        text = pytesseract.image_to_string(gray).strip()
+        if text:
+            return text
+        # grayscale found nothing — try a threshold fallback before giving up
+        text = pytesseract.image_to_string(_otsu_threshold(gray)).strip()
+        return text
     except Exception as e:
         logger.warning("Tesseract OCR failed: %s", e)
         return ""
-    return text.strip()
 
 
 def _image_to_base64(path: Path) -> str:
@@ -195,8 +205,7 @@ def process_image(path: str) -> IngestionResult:
         )
 
         pil_img = _load_image_pil(p)
-        preprocessed = _preprocess_for_ocr(pil_img)
-        ocr_text = _run_ocr(preprocessed)
+        ocr_text = _run_ocr(pil_img)
         visual_description = _run_vision_model(p)
 
         item = ContentItem(
