@@ -1,0 +1,62 @@
+# =========================
+# Python
+# =========================
+
+__pycache__/
+*.py[cod]
+*.pyo
+
+# =========================
+# Virtual Environment
+# =========================
+
+.venv/
+venv/
+env/
+
+# =========================
+# Environment Variables
+# =========================
+
+.env
+
+# =========================
+# IDE
+# =========================
+
+.vscode/
+
+# =========================
+# Generated RAG Index
+# =========================
+
+index/
+*.faiss
+*.db
+
+# =========================
+# Test / Cache
+# =========================
+
+.pytest_cache/
+.mypy_cache/
+
+# =========================
+# Generated / Temporary Data
+# =========================
+
+data/documents/*
+data/images/*
+data/audio/*
+
+# Keep empty data folders
+!data/documents/.gitkeep
+!data/images/.gitkeep
+!data/audio/.gitkeep
+
+# =========================
+# OS
+# =========================
+
+.DS_Store
+Thumbs.db

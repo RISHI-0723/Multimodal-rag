@@ -1,0 +1,32 @@
+# API
+fastapi
+uvicorn[standard]
+
+# Frontend
+streamlit
+
+# Configuration / Validation
+pydantic
+pydantic-settings
+python-dotenv
+
+# Vector Search
+faiss-cpu
+
+# Embeddings
+sentence-transformers
+
+# Document Processing
+pymupdf
+python-docx
+
+# Image Processing
+Pillow
+opencv-python
+
+# Testing
+pytest
+pytest-asyncio
+
+# HTTP
+requests
